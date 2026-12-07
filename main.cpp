@@ -3,10 +3,12 @@
 #include <vector>
 #include <string>
 #include <stdexcept>
+#include <limits>
 using namespace std;
 
 class Mentor;
 
+// STUDENT CLASS
 class Student {
 private:
     string name;
@@ -23,6 +25,7 @@ public:
     friend int computeMatchScore(const Student& s, const Mentor& m);
 };
 
+// MENTOR CLASS
 class Mentor {
 private:
     string name;
@@ -47,21 +50,32 @@ public:
         return currentScore;
     }
 
+    // DAY 2: Check available slots
+    bool hasSpace() const {
+        return mentees.size() < maxSlots;
+    }
+
+    int getRemainingSlots() const {
+        return maxSlots - (int)mentees.size();
+    }
+
+    // Operator overloading +=
     Mentor& operator+=(const Student& s) {
-        if (mentees.size() >= maxSlots)
+        if (!hasSpace())
             throw runtime_error("Mentor slots are full!");
 
         mentees.push_back(s);
         return *this;
     }
 
+    // Operator overloading >
     bool operator>(const Mentor& other) const {
         return currentScore > other.currentScore;
     }
 
     void printMentees() const {
         cout << "\nMentor: " << name;
-        cout << " (" << mentees.size() << "/" << maxSlots << ")\n";
+        cout << " (" << mentees.size() << "/" << maxSlots << " slots)\n";
 
         if (mentees.empty())
             cout << "No mentees assigned.\n";
@@ -73,7 +87,7 @@ public:
     friend int computeMatchScore(const Student& s, const Mentor& m);
 };
 
-// Friend Function
+// FRIEND FUNCTION
 int computeMatchScore(const Student& s, const Mentor& m) {
     int score = 0;
 
@@ -87,43 +101,134 @@ int computeMatchScore(const Student& s, const Mentor& m) {
     return score;
 }
 
+// DAY 2: Take interests from user
+vector<string> readInterests() {
+    int n;
+    vector<string> interests;
+
+    cout << "Number of interests: ";
+    cin >> n;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    for (int i = 0; i < n; i++) {
+        string interest;
+
+        cout << "Interest " << i + 1 << ": ";
+        getline(cin, interest);
+
+        interests.push_back(interest);
+    }
+
+    return interests;
+}
+
+// DAY 2: MATCH BOARD
+class MatchBoard {
+public:
+    static void assignBestMentor(Student& s, vector<Mentor>& mentors) {
+        int bestIdx = -1;
+
+        cout << "\nStudent: " << s.getName() << endl;
+
+        for (int i = 0; i < mentors.size(); i++) {
+            int score = computeMatchScore(s, mentors[i]);
+
+            mentors[i].setScore(score);
+
+            cout << mentors[i].getName()
+                 << " Match Score: " << score << endl;
+
+            // Check slots and compare scores
+            if (mentors[i].hasSpace() && score > 0) {
+                if (bestIdx == -1 || mentors[i] > mentors[bestIdx]) {
+                    bestIdx = i;
+                }
+            }
+        }
+
+        // Assign best available mentor
+        if (bestIdx != -1) {
+            try {
+                mentors[bestIdx] += s;
+
+                cout << "[Matched] " << s.getName()
+                     << " -> " << mentors[bestIdx].getName() << endl;
+
+                cout << "Remaining Slots: "
+                     << mentors[bestIdx].getRemainingSlots() << endl;
+            }
+            catch (const exception& e) {
+                cout << "[Error] " << e.what() << endl;
+            }
+        }
+        else {
+            cout << "[Unmatched] No available mentor for "
+                 << s.getName() << endl;
+        }
+    }
+};
+
+// MAIN FUNCTION
 int main() {
+    int mentorCount, studentCount;
 
-    Student s1("Rahul", {"C++", "AI", "Python"});
-
-    Mentor m1("Amit", {"C++", "AI", "Java"}, 2);
-    Mentor m2("Priya", {"Python", "Web Development"}, 2);
+    vector<Mentor> mentors;
+    vector<Student> students;
 
     cout << "===== ALUMNI MENTORSHIP BOARD =====\n";
 
-    // Calculate matching scores
-    m1.setScore(computeMatchScore(s1, m1));
-    m2.setScore(computeMatchScore(s1, m2));
+    // INPUT MENTORS
+    cout << "\nEnter number of mentors: ";
+    cin >> mentorCount;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    cout << "\nStudent: " << s1.getName() << endl;
+    for (int i = 0; i < mentorCount; i++) {
+        string name;
+        int slots;
 
-    cout << "Amit Match Score: " << m1.getScore() << endl;
-    cout << "Priya Match Score: " << m2.getScore() << endl;
+        cout << "\nMentor " << i + 1 << " Name: ";
+        getline(cin, name);
 
-    // Compare mentors using >
-    if (m1 > m2)
-        cout << "\nBest Mentor: " << m1.getName() << endl;
-    else
-        cout << "\nBest Mentor: " << m2.getName() << endl;
+        cout << "Maximum Slots: ";
+        cin >> slots;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    // Assign student using +=
-    try {
-        m1 += s1;
-        cout << "\nStudent assigned successfully!\n";
-    }
-    catch (const exception& e) {
-        cout << e.what() << endl;
+        cout << "Enter mentor interests:\n";
+        vector<string> interests = readInterests();
+
+        mentors.emplace_back(name, interests, slots);
     }
 
-    // Display mentor-wise list
-    cout << "\n===== MENTOR WISE LIST =====";
-    m1.printMentees();
-    m2.printMentees();
+    // INPUT STUDENTS
+    cout << "\nEnter number of students: ";
+    cin >> studentCount;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    for (int i = 0; i < studentCount; i++) {
+        string name;
+
+        cout << "\nStudent " << i + 1 << " Name: ";
+        getline(cin, name);
+
+        cout << "Enter student interests:\n";
+        vector<string> interests = readInterests();
+
+        students.emplace_back(name, interests);
+    }
+
+    // MATCHING PROCESS
+    cout << "\n===== MATCHING RESULTS =====\n";
+
+    for (Student& s : students) {
+        MatchBoard::assignBestMentor(s, mentors);
+    }
+
+    // DISPLAY MENTOR-WISE LIST
+    cout << "\n===== MENTOR WISE LIST =====\n";
+
+    for (const Mentor& m : mentors) {
+        m.printMentees();
+    }
 
     return 0;
 }
